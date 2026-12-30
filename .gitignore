@@ -1,0 +1,7 @@
+TheDrop/Binaries/
+TheDrop/Intermediate/
+TheDrop/Saved/
+TheDrop/DerivedDataCache/
+TheDrop/Content/
+__pycache__/
+*.pyc
