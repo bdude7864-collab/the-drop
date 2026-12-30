@@ -1,0 +1,14 @@
+import sys, pickle, numpy as np, bpy
+sys.path.insert(0,"/home/claude/work/hands")
+from prev import scene, shoot
+from PIL import Image
+n=sys.argv[1]; D=pickle.load(open("out_%s.pkl"%n,"rb")); s=scene(sun=3.4,sky=0.8); m=bpy.data.materials.new("g"); nt=m.node_tree; b=nt.nodes["Principled BSDF"]
+def img(k,data): i=nt.nodes.new("ShaderNodeTexImage"); i.image=bpy.data.images.load("/home/claude/work/gear/tex/T_Gear_%s_%s.png"%(n,k)); i.image.colorspace_settings.name="Non-Color" if data else "sRGB"; return i
+ln=nt.links.new; c=img("BC",0); o=img("ORM",1); q=nt.nodes.new("ShaderNodeSeparateColor"); ln(o.outputs[0],q.inputs[0]); ln(q.outputs[1],b.inputs["Roughness"]); ln(q.outputs[2],b.inputs["Metallic"]); mx=nt.nodes.new("ShaderNodeMixRGB"); mx.blend_type="MULTIPLY"; mx.inputs[0].default_value=0.6; ln(c.outputs[0],mx.inputs[1]); ln(q.outputs[0],mx.inputs[2]); ln(mx.outputs[0],b.inputs["Base Color"]); t=img("N",1); q2=nt.nodes.new("ShaderNodeSeparateColor"); ln(t.outputs[0],q2.inputs[0]); inv=nt.nodes.new("ShaderNodeMath"); inv.operation="SUBTRACT"; inv.inputs[0].default_value=1; ln(q2.outputs[1],inv.inputs[1]); cb=nt.nodes.new("ShaderNodeCombineColor"); ln(q2.outputs[0],cb.inputs[0]); ln(inv.outputs[0],cb.inputs[1]); ln(q2.outputs[2],cb.inputs[2]); nm=nt.nodes.new("ShaderNodeNormalMap"); ln(cb.outputs[0],nm.inputs[1]); ln(nm.outputs[0],b.inputs["Normal"])
+A=np.concatenate([p["V"] for p in D["parts"]])/1000
+for p in D["parts"]:
+    me=bpy.data.meshes.new("m"); me.from_pydata([tuple(v/1000) for v in p["V"]],[],[tuple(map(int,t)) for t in p["T"]]); u=me.uv_layers.new(name="UVMap"); u.data.foreach_set("uv",p["UV"][p["T"]].reshape(-1,2).ravel()); me.polygons.foreach_set("use_smooth",[True]*len(me.polygons)); me.normals_split_custom_set_from_vertices([tuple(map(float,x)) for x in p["N"]]); me.materials.append(m); ob=bpy.data.objects.new("o",me); bpy.context.scene.collection.objects.link(ob)
+cu=bpy.data.curves.new("r","CURVE"); cu.dimensions="3D"; sp=cu.splines.new("POLY"); sp.points.add(1); sp.points[0].co=(0,0,-0.4,1); sp.points[1].co=(0,0,0.4,1); cu.bevel_depth=0.0052; ob=bpy.data.objects.new("rope",cu); bpy.context.scene.collection.objects.link(ob); rm=bpy.data.materials.new("rope"); rm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value=(0.35,0.30,0.22,1); cu.materials.append(rm)
+c=(A.min(0)+A.max(0))/2; r=np.linalg.norm(A.max(0)-A.min(0)); ims=[]; views=(((1,-0.35,0.35),0.95,None),((1,0.9,0.5),0.95,None),((1,-0.15,0.25),0.46,sys.argv[2:5]))
+for i,(e,k,at) in enumerate(views): e=np.array(e,float); cc=c if not at else np.array([float(v) for v in at])/1000; e=e/np.linalg.norm(e)*r*2.35*k; shoot("t%d.png"%i,cc+e,cc,(0,0,1),lens=60,res=(860,1000),samples=32,sun_dir=(0.8,0.5*(1 if i!=1 else -1),0.9),sun=s); ims.append(Image.open("t%d.png"%i).convert("RGB"))
+o=Image.new("RGB",(2580,1000)); [o.paste(x,(i*860,0)) for i,x in enumerate(ims)]; o.save("gear_%s.jpg"%n,quality=90)
