@@ -12,7 +12,7 @@ This is an **early build with the first mission**, 1.1 *Graybridge*, and the sho
 
 ## Play it (Windows)
 
-1. Download `THE_DROP_v0.1.0_Windows.zip` from the [latest release](../../releases/latest) (1.8 GB).
+1. Download `THE_DROP_v0.2.0_Windows.zip` from the [latest release](../../releases/latest) (1.8 GB).
 2. Right-click the zip, choose **Extract All**.
 3. Open the folder and start `TheDrop.exe`. Nothing has to be installed.
 
@@ -31,12 +31,14 @@ Your saved game and a small log of the session (where you were, how fast you wen
 | Walk, look | WASD, mouse | sticks |
 | Use, take, hold on | E | X |
 | Clip in to the rope | R | hold X |
-| Down the rope, up the rope | hold E, hold F | LT, RT |
+| Down the rope | hold E | LT |
+| Change over to climb, then climb | press F for each step, then hold F | RT |
+| Out over an edge | B, for each step | RB |
 | Off the rope | X | hold X |
 | Lamp: white, red, off | L | D-pad up |
 | Menu and all controls | Esc | Start |
 
-What you look at tells you which key it wants. If you are stuck for a while, a line tells you what to do next.
+What you look at tells you which key it wants. If you are stuck for a while, a line tells you what to do next. What is new in each version stands in [CHANGES.md](CHANGES.md).
 
 ## What is in this repository
 

@@ -1,4 +1,4 @@
-THE DROP - early build 0.1.0 (mission 1.1 "Graybridge" and the film after it)
+THE DROP - early build 0.2.0 (mission 1.1 "Graybridge" and the film after it)
 
 START      Unpack the whole zip first, then start TheDrop.exe. Nothing has to be installed.
            If Windows stops it: "More info", then "Run anyway".
@@ -13,7 +13,9 @@ KNOW       problem for you, please do not play it. Nobody speaks yet: what peopl
 CONTROLS   Walk, look            W A S D, mouse
            Use, take, hold on    E
            Clip in to the rope   R
-           Down / up the rope    hold E / hold F
+           Down the rope         hold E
+           Up the rope           press F for each step of the changeover, then hold F
+           Out over an edge      B, for each step
            Off the rope          X
            Lamp                  L
            Menu, all controls    Esc
