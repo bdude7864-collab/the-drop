@@ -9,6 +9,7 @@
 #include "Widgets/Images/SThrobber.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SLeafWidget.h"
@@ -34,6 +35,21 @@ namespace TDLoadingFX
 	{
 		FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2f(W, H), FSlateLayoutTransform(1.f, FVector2f(X, Y))),
 			Brush, ESlateDrawEffect::None, Color);
+	}
+
+	// Darkness that runs out over a strip at the edge of the picture. Orient_Vertical: it changes from left to right, as the engine has it.
+	// bFar: the edge is at the right or at the bottom of the strip.
+	void Shade(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, float X, float Y, float W, float H, float Dark, EOrientation Along, bool bFar)
+	{
+		const int32 Steps = 10;
+		TArray<FSlateGradientStop> Stops;
+		for (int32 i = 0; i <= Steps; ++i)
+		{
+			const float F = float(i) / float(Steps);
+			const float Alpha = 1.f - FMath::Pow(1.f - Dark, 16.f * (bFar ? F : 1.f - F));
+			Stops.Add(FSlateGradientStop(FVector2f(W * F, H * F), FLinearColor(0.f, 0.f, 0.f, Alpha)));
+		}
+		FSlateDrawElement::MakeGradient(Out, Layer, G.ToPaintGeometry(FVector2f(W, H), FSlateLayoutTransform(1.f, FVector2f(X, Y))), Stops, Along);
 	}
 
 	const FLinearColor RopeOrange(0.89f, 0.42f, 0.13f);
@@ -90,18 +106,14 @@ public:
 		// A headlamp's throw: the frame falls away into the dark at its edges, deepest at the bottom where the words sit.
 		// Further in, the light gets colder and closes in: a lamp in a passage, not the sun on a street.
 		Box(Out, LayerId, G, 0.f, 0.f, Size.X, Size.Y, White, FLinearColor(0.01f, 0.035f, 0.045f, 0.30f * P));
-		const int32 Bands = 16;
-		for (int32 i = 0; i < Bands; ++i)
-		{
-			const float F = float(i + 1) / float(Bands);
-			const FLinearColor C(0.f, 0.f, 0.f, 0.05f + 0.025f * P);
-			const float DX = Size.X * (0.24f + 0.12f * P) * F;
-			const float DY = Size.Y * (0.30f + 0.10f * P) * F;
-			Box(Out, LayerId, G, 0.f, 0.f, DX, Size.Y, White, C);
-			Box(Out, LayerId, G, Size.X - DX, 0.f, DX, Size.Y, White, C);
-			Box(Out, LayerId, G, 0.f, 0.f, Size.X, DY * 0.55f, White, C);
-			Box(Out, LayerId, G, 0.f, Size.Y - DY, Size.X, DY, White, C);
-		}
+		// Smooth ones: sixteen boxes laid over each other were seen as stripes in a clear sky.
+		const float EdgeDark = 0.05f + 0.025f * P;
+		const float SideW = Size.X * (0.24f + 0.12f * P);
+		const float FootH = Size.Y * (0.30f + 0.10f * P);
+		Shade(Out, LayerId, G, 0.f, 0.f, SideW, Size.Y, EdgeDark, Orient_Vertical, false);
+		Shade(Out, LayerId, G, Size.X - SideW, 0.f, SideW, Size.Y, EdgeDark, Orient_Vertical, true);
+		Shade(Out, LayerId, G, 0.f, 0.f, Size.X, FootH * 0.55f, EdgeDark, Orient_Horizontal, false);
+		Shade(Out, LayerId, G, 0.f, Size.Y - FootH, Size.X, FootH, EdgeDark, Orient_Horizontal, true);
 
 		// The lamp breathes a little, and now and then browns out for a moment.
 		float Dim = 0.05f + 0.05f * P + 0.025f * FMath::Sin(T * 1.3f) + 0.012f * FMath::Sin(T * 3.7f + 1.f);
@@ -221,8 +233,13 @@ void STDLoadingScreen::Construct(const FArguments& InArgs)
 	const FLinearColor Rope = TDLoadingFX::RopeOrange;
 	const FMargin Edge(96.f, 0.f, 96.f, 80.f);
 
+	// Everything below is laid out for a picture 1080 units high and then scaled to the window it really gets. The movie player's window
+	// is not scaled by the engine as the game's own is: on a small or a finely drawn screen the words hung out of it.
 	ChildSlot
 	[
+		SNew(SDPIScaler)
+		.DPIScale(this, &STDLoadingScreen::FitScale)
+		[
 		SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
@@ -233,12 +250,15 @@ void STDLoadingScreen::Construct(const FArguments& InArgs)
 		]
 		+ SOverlay::Slot()
 		[
+			// The title is part of the picture, top left: so that corner stays, and a screen that is not 16:9 loses something on the right.
 			SNew(SBox)
 			.RenderTransform(this, &STDLoadingScreen::ArtTransform)
-			.RenderTransformPivot(FVector2D(0.5, 0.5))
+			.RenderTransformPivot(FVector2D(0.1, 0.15))
 			[
 				SNew(SScaleBox)
 				.Stretch(EStretch::ScaleToFill)
+				.HAlign(HAlign_Left)
+				.VAlign(VAlign_Top)
 				[
 					SNew(SImage)
 					.Image(InArgs._Image)
@@ -402,7 +422,13 @@ void STDLoadingScreen::Construct(const FArguments& InArgs)
 				.ColorAndOpacity(Muted)
 			]
 		]
+		]
 	];
+}
+
+float STDLoadingScreen::FitScale() const
+{
+	return FMath::Max(0.1f, FMath::Min(Room.Y / 1080.f, Room.X / 1440.f));      // 1440: narrower than 4:3 it shrinks further, so that both corners have room
 }
 
 float STDLoadingScreen::Elapsed() const
@@ -437,6 +463,10 @@ int32 STDLoadingScreen::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 
 	// Film grain over everything, words included, changing at 24 frames a second.
 	const FVector2f Size = AllottedGeometry.GetLocalSize();
+	if (Size.X > 16.f && Size.Y > 16.f)
+	{
+		Room = Size;      // for the next frame's layout; nothing but the words' first moment, still faded out, is drawn before it is known
+	}
 	const float S = FMath::Max(1.f, Size.Y / 1080.f);
 	const uint32 Frame = uint32(FMath::Max(0.f, Elapsed()) * 24.f) + Seed;
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");

@@ -69,6 +69,9 @@ private:
 	TOptional<FSlateRenderTransform> ArtTransform() const;
 	FText PlaceSoFar() const;
 	FSlateColor Fade(FLinearColor Color, float From, float Over) const;
+	float FitScale() const;
+
+	mutable FVector2f Room = FVector2f(1920.f, 1080.f);      // the window's size in Slate's units, as of the last frame drawn
 
 	double StartSeconds = 0.0;
 	FText Place;

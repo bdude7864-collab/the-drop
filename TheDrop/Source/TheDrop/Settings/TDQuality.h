@@ -39,6 +39,10 @@ public:
 	// Before a level loads: whether its lamps give light and shadow by rays (the engine's MegaLights). Without a name: the level that is already there.
 	static void LampsFor(const FString& Map = FString());
 
+	// The world is drawn with at most so many lines as the preset can afford and then enlarged to the window; words and menus are always drawn with
+	// every pixel the screen has. Called by itself when the window changes. Without it a 4K laptop would draw four times what the presets were measured with.
+	static void FitToScreen();
+
 	static bool FromString(const FString& Name, ETDQuality& Out);
 	static const TCHAR* ToString(ETDQuality Quality);
 };

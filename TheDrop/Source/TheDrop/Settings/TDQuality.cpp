@@ -4,6 +4,7 @@
 
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
@@ -46,6 +47,18 @@ namespace TDQualityConfig
 			}
 		}
 		return int32(Here > 0 ? Here : Anywhere);
+	}
+
+	// Lines of the picture before it is enlarged to the window. The presets were measured at 1080.
+	float LinesFor(ETDQuality Quality)
+	{
+		switch (Quality)
+		{
+		case ETDQuality::Low: return 900.f;
+		case ETDQuality::Medium: return 1080.f;
+		case ETDQuality::High: return 1200.f;
+		default: return 1440.f;
+		}
 	}
 }
 
@@ -145,8 +158,29 @@ void UTDQuality::Apply(ETDQuality Quality, bool bSave)
 	}
 	Now = Quality;
 	LampsFor();
+	FitToScreen();
 	FTDSettings::SyncQuality(int32(Quality), bSave);
 	UE_LOG(LogTemp, Display, TEXT("[TD quality] %s"), ToString(Quality));
+}
+
+void UTDQuality::FitToScreen()
+{
+	using namespace TDQualityConfig;
+	const FViewport* View = GEngine != nullptr && GEngine->GameViewport != nullptr ? GEngine->GameViewport->Viewport : nullptr;
+	const FIntPoint Size = View != nullptr ? View->GetSizeXY() : FIntPoint::ZeroValue;
+	if (Size.Y < 16)
+	{
+		return;      // no window yet: it calls again when there is one
+	}
+	const float Part = FMath::Clamp(100.f * LinesFor(Now) / float(Size.Y), 25.f, 100.f);
+	static float Last = 0.f;
+	if (FMath::IsNearlyEqual(Part, Last, 0.1f))
+	{
+		return;
+	}
+	Last = Part;
+	SetCVar(TEXT("r.SecondaryScreenPercentage.GameViewport"), *FString::SanitizeFloat(Part));
+	UE_LOG(LogTemp, Display, TEXT("[TD quality] window %dx%d: the world is drawn with %.0f lines"), Size.X, Size.Y, Size.Y * Part / 100.f);
 }
 
 void UTDQuality::LampsFor(const FString& Map)
@@ -168,6 +202,12 @@ void UTDQuality::LampsFor(const FString& Map)
 ETDQuality UTDQuality::ApplyStartup()
 {
 	using namespace TDQualityConfig;
+	static bool bListens = false;
+	if (!bListens)
+	{
+		bListens = true;
+		FViewport::ViewportResizedEvent.AddLambda([](FViewport*, uint32) { UTDQuality::FitToScreen(); });
+	}
 	FString Saved;
 	ETDQuality Quality = ETDQuality::High;
 	if (GConfig->GetString(Section, Key, Saved, GGameUserSettingsIni) && FromString(Saved, Quality))
@@ -181,7 +221,8 @@ ETDQuality UTDQuality::ApplyStartup()
 		// The engine's own thresholds are older than Lumen: they give a laptop's RTX 4070 (about 300) the Epic preset, and there it draws 26 frames
 		// a second. So the preset comes from the card's number for the picture it has to fill.
 		const FIntPoint Size = Settings->GetScreenResolution();
-		const float Pixels = FMath::Max(0.5f, float(Size.X) * float(Size.Y) / (1920.f * 1080.f));
+		const float Lines = FMath::Min(float(Size.Y), LinesFor(ETDQuality::High));      // more than that are not drawn (FitToScreen)
+		const float Pixels = FMath::Max(0.5f, Lines * Lines * float(Size.X) / float(FMath::Max(Size.Y, 1)) / (1920.f * 1080.f));
 		const float Card = Settings->GetLastGPUBenchmarkResult() / Pixels;
 		Quality = Card >= 700.f ? ETDQuality::Epic : Card >= 170.f ? ETDQuality::High : Card >= 90.f ? ETDQuality::Medium : ETDQuality::Low;
 		UE_LOG(LogTemp, Display, TEXT("[TD quality] first launch: the card has %.0f at %dx%d, so %s"), Settings->GetLastGPUBenchmarkResult(), Size.X, Size.Y, ToString(Quality));

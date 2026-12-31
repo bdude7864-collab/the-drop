@@ -250,6 +250,14 @@ namespace
 		if (GUS->GetFullscreenMode() != Mode)
 		{
 			GUS->SetFullscreenMode(Mode);
+			// The whole screen, or a window that lies on it with its frame: one as big as the screen hangs over its edge with the lowest line of the menu.
+			const FIntPoint Desk = GUS->GetDesktopResolution();
+			const FIntPoint Is = GUS->GetScreenResolution();
+			if (Desk.X > 0 && Desk.Y > 0)
+			{
+				const bool bTooBig = Is.X > Desk.X * 0.9f || Is.Y > Desk.Y * 0.85f;
+				GUS->SetScreenResolution(Mode != EWindowMode::Windowed ? Desk : bTooBig ? FIntPoint(Desk.X * 4 / 5 / 2 * 2, Desk.Y * 4 / 5 / 2 * 2) : Is);
+			}
 			GUS->ApplyResolutionSettings(false);
 		}
 		if (bSave)
