@@ -102,6 +102,7 @@ private:
 	TSharedPtr<STDInteractOverlay> Overlay;
 	FText ShownVerb;
 	FText ShownName;
+	bool bShownForPad = false;     // the key beside it is the pad's X, not E
 	FText ShownToast;
 	float ToastLeft = 0.f;
 	float KeysTakenFor = 0.f;

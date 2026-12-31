@@ -1,6 +1,8 @@
 // THE DROP - the home screen (see STDHomeScreen.h).
 #include "UI/STDHomeScreen.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Rope/TDRopeTestHarness.h"
 #include "UI/STDSettingsPanel.h"
 #include "UI/TDFonts.h"
 #include "Styling/CoreStyle.h"
@@ -22,6 +24,17 @@ namespace TDHomeStyle
 	const FLinearColor Ink(0.86f, 0.84f, 0.80f);
 	const FLinearColor Dim(0.58f, 0.57f, 0.55f);
 	const FLinearColor Rope(0.89f, 0.42f, 0.13f);
+
+	// Which game this is, for whoever reports a fault: the version of the project (ProjectVersion in DefaultGame.ini).
+	FText BuildLine()
+	{
+		FString Version;
+		if (GConfig != nullptr)
+		{
+			GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni);
+		}
+		return FText::FromString(Version.IsEmpty() ? FString(TEXT("EARLY BUILD")) : TEXT("EARLY BUILD   \u00B7   ") + Version);
+	}
 
 	float Hash(uint32 A, uint32 B)
 	{
@@ -102,8 +115,6 @@ void STDHomeScreen::Construct(const FArguments& InArgs)
 		"Generic passenger car pack, by Comrade1280\n"
 		"Milano '95 and Carter '98, by Daniel Zhabotinsky\n"
 		"from Sketchfab, Creative Commons Attribution 4.0\n\n"
-		"FISH\n"
-		"Markiplier fish sounds\n\n"
 		"TYPE\n"
 		"Anton, Anonymous Pro and Crimson Text\n"
 		"SIL Open Font License\n\n"
@@ -189,7 +200,8 @@ void STDHomeScreen::Construct(const FArguments& InArgs)
 			[
 				SNew(STextBlock)
 				.Font(TDFonts::Mono(11.f, false, 200))
-				.Text(LOCTEXT("Hints", "UP / DOWN  CHOOSE      ENTER  SELECT      ESC  BACK"))
+				.Text_Lambda([]() { return ATDRopeTestHarness::WasPadLast() ? LOCTEXT("HintsPad", "D-PAD  CHOOSE      A  SELECT      B  BACK")
+					: LOCTEXT("Hints", "UP / DOWN  CHOOSE      ENTER  SELECT      ESC  BACK"); })
 				.ColorAndOpacity_Lambda([this]() { return FSlateColor(FLinearColor(TDHomeStyle::Dim.R, TDHomeStyle::Dim.G, TDHomeStyle::Dim.B, 0.8f * Fade(1.8f, 1.f))); })
 			]
 			+ SVerticalBox::Slot()
@@ -198,7 +210,7 @@ void STDHomeScreen::Construct(const FArguments& InArgs)
 			[
 				SNew(STextBlock)
 				.Font(TDFonts::Mono(10.f, false, 200))
-				.Text(LOCTEXT("Build", "EARLY BUILD   ·   DECEMBER 2026"))
+				.Text(TDHomeStyle::BuildLine())
 				.ColorAndOpacity_Lambda([this]() { return FSlateColor(FLinearColor(0.5f, 0.49f, 0.47f, 0.7f * Fade(1.8f, 1.f))); })
 			]
 		]
@@ -391,6 +403,7 @@ bool STDHomeScreen::OverFish(const FGeometry& Geometry, const FVector2f& Local) 
 
 FReply STDHomeScreen::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
+	ATDRopeTestHarness::NotePressed(InKeyEvent.GetKey());
 	Press(InKeyEvent.GetKey());
 	return FReply::Handled();   // nothing reaches the game behind the menu
 }

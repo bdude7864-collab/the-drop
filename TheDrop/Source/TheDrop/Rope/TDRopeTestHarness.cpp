@@ -21,6 +21,14 @@ ATDRopeTestHarness::ATDRopeTestHarness()
 	PrimaryActorTick.bStartWithTickEnabled = true;
 }
 
+void ATDRopeTestHarness::NotePressed(const FKey& Key)
+{
+	if (Key.IsValid() && !Key.IsMouseButton())      // a click says nothing: many hold a pad and still click New Game
+	{
+		bPadPrompts = Key.IsGamepadKey();
+	}
+}
+
 UTDRopeComponent* ATDRopeTestHarness::FindOrAddRope(APawn* Pawn)
 {
 	if (Rope != nullptr && Rope->GetOwner() == Pawn)
@@ -53,8 +61,19 @@ UTDRiggingComponent* ATDRopeTestHarness::FindOrAddRigging(APawn* Pawn)
 	return Rigging;
 }
 
-void ATDRopeTestHarness::Say(const FString& Message)
+void ATDRopeTestHarness::Say(const FString& Written)
 {
+	FString Message = Written;
+	if (bPadPrompts)
+	{
+		// The texts are written for the keys. V last: it becomes the pad's B, which is not the B of the keys.
+		static const TCHAR* const Buttons[][2] = {{TEXT("[E]"), TEXT("[LT]")}, {TEXT("[F]"), TEXT("[RT]")}, {TEXT("[B]"), TEXT("[RB]")},
+			{TEXT("[R]"), TEXT("[hold X]")}, {TEXT("[X]"), TEXT("[hold X]")}, {TEXT("[V]"), TEXT("[B]")}};
+		for (const auto& Button : Buttons)
+		{
+			Message.ReplaceInline(Button[0], Button[1], ESearchCase::CaseSensitive);
+		}
+	}
 	if (Message != LastAction)
 	{
 		UE_LOG(LogTemp, Display, TEXT("[TD rope] says: %s"), *Message);
@@ -243,12 +262,17 @@ void ATDRopeTestHarness::Tick(float DeltaSeconds)
 	const bool bHeldX = bXDown && !bXUses;
 	const bool bPadClip = bHeldX && ClipHold < PadClipHoldSeconds && ClipHold + DeltaSeconds >= PadClipHoldSeconds;
 	ClipHold = bHeldX ? ClipHold + DeltaSeconds : 0.f;
+	// The sticks count as well: whoever only walks and looks around with a pad has said enough. 0.4 is far beyond what a worn stick does by itself.
+	const auto Pushed = [PC](const FKey& Axis) { return FMath::Abs(PC->GetInputAnalogKeyState(Axis)) > 0.4f; };
 	if (PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left) || PC->WasInputKeyJustPressed(EKeys::Gamepad_LeftTrigger)
-		|| PC->WasInputKeyJustPressed(EKeys::Gamepad_RightTrigger) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))
+		|| PC->WasInputKeyJustPressed(EKeys::Gamepad_RightTrigger) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)
+		|| Pushed(EKeys::Gamepad_LeftX) || Pushed(EKeys::Gamepad_LeftY) || Pushed(EKeys::Gamepad_RightX) || Pushed(EKeys::Gamepad_RightY))
 	{
 		bPadPrompts = true;
 	}
-	else if (PC->WasInputKeyJustPressed(EKeys::R) || PC->WasInputKeyJustPressed(EKeys::E) || PC->WasInputKeyJustPressed(EKeys::F))
+	else if (PC->WasInputKeyJustPressed(EKeys::R) || PC->WasInputKeyJustPressed(EKeys::E) || PC->WasInputKeyJustPressed(EKeys::F)
+		|| PC->WasInputKeyJustPressed(EKeys::W) || PC->WasInputKeyJustPressed(EKeys::A) || PC->WasInputKeyJustPressed(EKeys::S)
+		|| PC->WasInputKeyJustPressed(EKeys::D))
 	{
 		bPadPrompts = false;
 	}
@@ -333,7 +357,8 @@ void ATDRopeTestHarness::Tick(float DeltaSeconds)
 		{
 			const ETDRigTask Mine = bUpKey ? ETDRigTask::ChangeToUp : ETDRigTask::ChangeToDown;
 			const bool bOk = RigTask == Mine ? Rig->AdvanceStep() : (!Rig->IsRigging() && Rig->BeginChangeover(bUpKey));
-			Say(bOk ? UTDRiggingComponent::GetStepText(Rig->GetStep())
+			// Pressed too early, it goes on saying what his hands are at: "still on this step" took that away from whoever needed it most.
+			Say(bOk || (RigTask == Mine && Rig->IsStepRunning()) ? UTDRiggingComponent::GetStepText(Rig->GetStep())
 			        : (Rig->IsRigging() && RigTask != Mine ? FString(TEXT("Finish what you're rigging first")) : Rig->GetLastProblemText()));
 		}
 		else if (bCanAct && RopeComp->IsOnAscenders() && (PC->IsInputKeyDown(EKeys::F) || PC->IsInputKeyDown(EKeys::Gamepad_RightTrigger) || bScriptUp)
@@ -412,7 +437,8 @@ void ATDRopeTestHarness::Tick(float DeltaSeconds)
 				}
 				else if (!bOk)
 				{
-					Say(FString::Printf(TEXT("No %s bolt here"), WantName));
+					// On the way up he means the edge above him, not a bolt: say what is wrong with that ("Hang still first").
+					Say(bRebelay && RopeComp->IsOnAscenders() && !UpProblem.IsEmpty() ? UpProblem : FString::Printf(TEXT("No %s bolt here"), WantName));
 				}
 			}
 			if (bOk)
@@ -421,7 +447,7 @@ void ATDRopeTestHarness::Tick(float DeltaSeconds)
 			}
 			else if (bAsked)
 			{
-				Say(Rig->GetLastProblemText());
+				Say(Rig->IsStepRunning() ? UTDRiggingComponent::GetStepText(Rig->GetStep()) : Rig->GetLastProblemText());
 			}
 			UE_LOG(LogTemp, Display, TEXT("[TD rope] %s %s | %s | climber z %.0f cm | tension %.0f N | anchor %.0f N"),
 				WantName, bOk ? TEXT("ok") : TEXT("refused"), *LastAction, Pawn->GetActorLocation().Z,
@@ -436,10 +462,19 @@ void ATDRopeTestHarness::Tick(float DeltaSeconds)
 	// A procedure that ended on its own: finished, or abandoned.
 	if (bWasRigging && !Rig->IsRigging())
 	{
-		const FString Problem = Rig->GetLastProblemText();
+		// What was refused on the way (a key pressed too early) is no problem any more once the whole thing is done: it used to hide the closing words.
+		const FString Problem = Rig->GetLastCompletedTask() != ETDRigTask::None ? FString() : Rig->GetLastProblemText();
 		if (!Problem.IsEmpty())
 		{
 			Say(Problem);
+		}
+		else if (Rig->GetLastCompletedTask() == ETDRigTask::ChangeToUp)
+		{
+			Say(TEXT("You're on your ascenders. Hold [F] to climb"));
+		}
+		else if (Rig->GetLastCompletedTask() == ETDRigTask::ChangeToDown)
+		{
+			Say(TEXT("You're on your descender. Hold [E] to go down"));
 		}
 		else if (Rig->GetLastCompletedTask() == ETDRigTask::Rebelay)
 		{

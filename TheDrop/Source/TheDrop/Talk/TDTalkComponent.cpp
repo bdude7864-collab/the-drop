@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Interaction/TDInteractionComponent.h"
 #include "InputCoreTypes.h"
+#include "Rope/TDRopeTestHarness.h"
 #include "UI/STDTalk.h"
 
 #define LOCTEXT_NAMESPACE "TDTalk"
@@ -239,7 +240,7 @@ void UTDTalkComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 			EnsureWidget();
 			if (Widget.IsValid())
 			{
-				if (bOffer) { Widget->ShowPrompt(LOCTEXT("TalkPrompt", "[E]  Talk")); }
+				if (bOffer) { Widget->ShowPrompt(ATDRopeTestHarness::WasPadLast() ? LOCTEXT("TalkPromptPad", "[X]  Talk") : LOCTEXT("TalkPrompt", "[E]  Talk")); }
 				else { Widget->Hide(); }
 			}
 			bPromptUp = bOffer;

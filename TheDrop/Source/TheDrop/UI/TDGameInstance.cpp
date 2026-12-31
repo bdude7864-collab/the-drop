@@ -45,6 +45,7 @@
 #include "Engine/StaticMesh.h"
 #include "Playtest/TDPlaytestLogComponent.h"
 #include "Rope/TDRopeComponent.h"
+#include "Rope/TDRopeTestHarness.h"
 #include "Engine/AssetManager.h"
 #include "Engine/DataTable.h"
 #include "Engine/Texture2D.h"
@@ -110,7 +111,7 @@ UTDGameInstance::UTDGameInstance()
 	Edge.Map = TEXT("L_M1_TheEdge");
 	Edge.Place = TEXT("HALLORAN ROAD");
 	Edge.Depth = TEXT("THE EDGE  \u00B7  0 M");
-	Edge.Image = Court.Image;
+	Edge.Image = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/TheDrop/UI/Loading/T_TD_Loading_Road.T_TD_Loading_Road")));
 	Spots.Add(Edge);
 
 	FTDLoadingSpot Hanging;
@@ -407,7 +408,9 @@ void UTDGameInstance::TD_HomeKey(const FString& Key)
 		: Key.Equals(TEXT("tab"), ESearchCase::IgnoreCase) ? EKeys::Tab
 		: Key.Equals(TEXT("back"), ESearchCase::IgnoreCase) ? EKeys::BackSpace
 		: Key.Equals(TEXT("esc"), ESearchCase::IgnoreCase) ? EKeys::Escape
+		: Key.Equals(TEXT("pad"), ESearchCase::IgnoreCase) ? EKeys::Gamepad_FaceButton_Bottom      // the A button: from here on a pad is used
 		: EKeys::Enter;
+	ATDRopeTestHarness::NotePressed(Pressed);
 	Home->Press(Pressed);
 	UE_LOG(LogTemp, Display, TEXT("[TD home] pressed %s"), *Pressed.ToString());
 }

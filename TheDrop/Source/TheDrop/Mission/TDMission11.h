@@ -50,6 +50,9 @@ struct Tuning11
 	double ClimbBeforeCollapse = 1.5;  // m climbed on the ascenders from the lowest point
 	double RadioAfterCollapse = 4.0;   // s
 	double OutAboveDeck = 0.6;    // harness this far over the walkway = out on the deck
+	double RemindEvery = 25.0;    // s without getting on: the help text once more (this is where the game is learnt)
+	double VanAfter = 5.0;        // s off the rope before the text about the van
+	double GettingOn = 0.5;      // m moved on the rope the right way = he knows how, so no reminder yet
 };
 
 class Bridge11
@@ -64,11 +67,20 @@ public:
 	double GetLowestZ() const { return LowestZ; }
 
 private:
+	// Shows a help text and keeps it for Remind.
+	void Help(std::vector<Cue>& Out, const char* Keys, const char* Pad);
+	// The same text again after RemindEvery seconds in which nothing moved the way it should.
+	void Remind(std::vector<Cue>& Out, double Dt, const Input11& In);
+
+	Cue LastHelp{CueKind::Prompt, "", ""};
+	double HelpIn = 0.0;     // s until the text comes again
+	double HelpZ = 0.0;      // where the harness was when he last got on
 	Tuning11 T;
 	Step11 Step = Step11::Start;
 	double Clock = 0.0;      // s in this step
 	double AtChord = 0.0;    // s held at the chord
 	double LowestZ = 1e9;
+	bool bOffRope = false;   // done and unclipped: the reminders speak of the van
 };
 
 const char* StepName(Step11 S);

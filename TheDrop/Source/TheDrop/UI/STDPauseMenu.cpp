@@ -3,6 +3,7 @@
 
 #include "Misc/App.h"
 #include "Rendering/DrawElements.h"
+#include "Rope/TDRopeTestHarness.h"
 #include "Styling/CoreStyle.h"
 #include "UI/STDSettingsPanel.h"
 #include "UI/TDFonts.h"
@@ -359,6 +360,7 @@ FReply STDPauseMenu::OnKeyDown(const FGeometry&, const FKeyEvent& InKeyEvent)
 {
 	if (!InKeyEvent.IsRepeat())
 	{
+		ATDRopeTestHarness::NotePressed(InKeyEvent.GetKey());
 		Press(InKeyEvent.GetKey());
 	}
 	return FReply::Handled();

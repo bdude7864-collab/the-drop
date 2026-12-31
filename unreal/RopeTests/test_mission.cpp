@@ -76,11 +76,57 @@ void TestOrder()
 	}
 	Report("m_pad_prompts", Prompts == 4 && WithPad == 4, "four prompts, each with its own pad wording");
 }
+
+// Somebody who missed a text gets it again, and somebody who gets on is left in peace.
+void TestReminders()
+{
+	const Input11 Hang{true, false, 28.5};
+	const Input11 Chord{true, false, 25.3};
+	std::vector<Cue> All;
+	Bridge11 B;
+	Run(B, 2.5, Hang, CueKind::Prompt, &All);
+	const std::string First = All.back().Text;
+	All.clear();
+	Report("m_no_hurry", Run(B, 20.0, Hang, CueKind::Prompt) == 0, "20 s of looking around: nothing said twice");
+	Report("m_reminded", Run(B, 60.0, Hang, CueKind::Prompt, &All) == 3 && All.back().Text == First, "still hanging there after 80 s: the same text three times, every 25 s");
+	Report("m_no_radio_twice", [&All] { for (const Cue& C : All) { if (C.Kind != CueKind::Prompt) { return false; } } return true; }(), "Moss does not say it all again");
+
+	Bridge11 Slow;
+	Run(Slow, 2.5, Hang, CueKind::Prompt);
+	int Said = 0;
+	for (int I = 0; I < 40; ++I)
+	{
+		Said += Run(Slow, 1.0, Input11{true, false, 28.5 - 0.05 * I}, CueKind::Prompt);
+	}
+	Report("m_slow_is_fine", Said == 0, "5 cm a second for 40 s is getting on");
+	Said = 0;
+	for (int I = 0; I < 40; ++I)
+	{
+		Said += Run(Slow, 1.0, Input11{true, false, 26.5 + 0.05 * I}, CueKind::Prompt);
+	}
+	Report("m_wrong_way", Said >= 1, "up again instead of down is not");
+
+	Bridge11 Over;
+	Run(Over, 2.5, Hang, CueKind::Prompt);
+	Run(Over, 2.5, Chord, CueKind::Prompt);
+	Run(Over, 0.5, Input11{true, true, 26.9}, CueKind::Prompt);
+	Report("m_collapse_quiet", Run(Over, 3.0, Input11{true, true, 26.9}, CueKind::Prompt) == 0, "no text over the collapse");
+	Run(Over, 1.5, Input11{true, true, 26.9}, CueKind::Prompt);
+	Run(Over, 0.5, Input11{true, true, 31.3}, CueKind::Prompt);
+	All.clear();
+	Run(Over, 30.0, Input11{true, true, 31.3}, CueKind::Prompt, &All);
+	Report("m_unclip_again", All.size() == 1 && All.back().Text.find("Unclip") == 0, "on the deck and still clipped in");
+	All.clear();
+	Run(Over, 40.0, Input11{false, false, 31.3}, CueKind::Prompt, &All);
+	Report("m_van", All.size() == 2 && All.front().Text.find("van") != std::string::npos && All.front().PadText.find("X") != std::string::npos,
+	       "off the rope: where the van is, after 5 s and again");
+}
 }  // namespace
 
 int main()
 {
 	TestOrder();
+	TestReminders();
 	std::printf("mission: %d passed, %d failed\n", Passed, Failed);
 	return Failed == 0 ? 0 : 1;
 }

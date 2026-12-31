@@ -17,6 +17,7 @@
 #include "TDRopeTestHarness.generated.h"
 
 class APawn;
+struct FKey;
 class UTDRopeComponent;
 class UTDRiggingComponent;
 
@@ -59,6 +60,10 @@ public:
 	// What the player last used, for prompts written for a pad or for keys (mission prompts ask this).
 	bool IsUsingPad() const { return bPadPrompts; }
 
+	// The menus say what was pressed in them: whoever chose New Game with a pad reads the pad's buttons from the first prompt on.
+	static void NotePressed(const FKey& Key);
+	static bool WasPadLast() { return bPadPrompts; }
+
 	UPROPERTY(EditAnywhere, Category="Rope Test")
 	FName AnchorTag = TEXT("TD_Anchor");
 
@@ -96,7 +101,7 @@ private:
 	// pad: how long X has been held (held 0.5 s it clips in or out; a tap is still Interact), and whether the
 	// pad was the last thing used, for the prompts
 	float ClipHold = 0.f;
-	bool bPadPrompts = false;
+	inline static bool bPadPrompts = false;   // one for the whole game: a new level brings a new harness, but not another player
 	bool bPadFeedLatched = false;   // LT held through a changeover: no feed until it's released
 	bool bEUses = false;            // E has taken hold of something: it doesn't let the rope run until it's released
 	bool bXUses = false;            // the same for the pad's X, which clips in and out

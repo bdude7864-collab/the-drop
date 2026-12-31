@@ -5,6 +5,7 @@
 #include "Body/TDHandsComponent.h"
 #include "Mission/TDPerson.h"
 #include "Papers/TDPaperJournalComponent.h"
+#include "Rope/TDRopeTestHarness.h"
 #include "TDCharacter.h"
 #include "UI/STDInteractOverlay.h"
 #include "CollisionQueryParams.h"
@@ -199,9 +200,11 @@ void UTDInteractionComponent::ShowPrompt(AActor* Target)
 		ShownName = FText::GetEmpty();
 		return;
 	}
-	if (!Verb.EqualTo(ShownVerb) || !Name.EqualTo(ShownName))
+	const bool bPad = ATDRopeTestHarness::WasPadLast();
+	if (!Verb.EqualTo(ShownVerb) || !Name.EqualTo(ShownName) || bPad != bShownForPad)
 	{
-		Overlay->SetPrompt(Verb.IsEmpty() ? FText::GetEmpty() : LOCTEXT("Key", "E"), Verb, Name);
+		bShownForPad = bPad;
+		Overlay->SetPrompt(Verb.IsEmpty() ? FText::GetEmpty() : bPad ? LOCTEXT("KeyPad", "X") : LOCTEXT("Key", "E"), Verb, Name);
 		ShownVerb = Verb;
 		ShownName = Name;
 	}
